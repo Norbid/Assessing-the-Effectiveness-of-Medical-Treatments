@@ -1,0 +1,60 @@
+# Load the dataset from the CSV file
+data <- read.csv("kidney_stone_data.csv")
+
+# Convert relevant columns to categorical variables (factors)
+# This ensures that R treats 'treatment' and 'stone_size' as discrete categories and 'success' as a binary classification variable for logistic regression.
+data$treatment <- as.factor(data$treatment)
+data$stone_size <- as.factor(data$stone_size)
+data$success <- as.factor(data$success)
+
+# Construction of the multiple logistic regression model
+# The model predicts treatment success using both treatment type and stone size.
+# Including both predictors allows control for the confounding effect of stone size.
+# The dependent variable 'success' is modeled as a binary outcome (1 = success, 0 = failure).
+logistic_model <- glm(success ~ treatment + stone_size, 
+                      data = data, family = binomial)
+
+# Display a detailed statistical summary of the model including estimated coefficients, standard errors, z-values, and p-values.
+summary(logistic_model)
+
+# Evaluation of whether smaller stones increase success probability
+# Extraction of the regression coefficients table for further inspection.
+coef_summary <- summary(logistic_model)$coefficients
+
+# Identification of the coefficient corresponding to the 'stone_size' variable.
+# This coefficient represents the effect of small stones relative to large stones.
+stone_row <- grep("stone_size", rownames(coef_summary), ignore.case = TRUE, value = TRUE)
+
+# Extraction of the estimated coefficient value and its associated p-value.
+stone_coef <- coef_summary[stone_row, "Estimate"]
+stone_pval <- coef_summary[stone_row, "Pr(>|z|)"]
+
+# Interpretation:
+# A positive and statistically significant coefficient (p < 0.05) indicates that small stones are more likely to result in a successful treatment.
+if (stone_coef > 0 & stone_pval < 0.05) {
+  small_high_success <- "Yes"
+} else {
+  small_high_success <- "No"
+}
+
+# Assessment of whether Treatment A is significantly more effective than Treatment B
+# Identification of the coefficient related to the 'treatment' variable.
+# The reference category is determined automatically (alphabetically, "A" in this case), so the coefficient for 'treatmentB' represents the effect of B relative to A.
+treat_row <- grep("treatment", rownames(coef_summary), ignore.case = TRUE, value = TRUE)
+treat_coef <- coef_summary[treat_row, "Estimate"]
+treat_pval <- coef_summary[treat_row, "Pr(>|z|)"]
+
+# Interpretation:
+# A negative and statistically significant coefficient (p < 0.05) means that Treatment B performs worse than Treatment A, implying that Treatment A is significantly more effective.
+if (treat_coef < 0 & treat_pval < 0.05) {
+  A_B_sig <- "Yes"
+} else {
+  A_B_sig <- "No"
+}
+
+# Output of the key conclusions
+# Display the results as simple "Yes"/"No" answers:
+# - small_high_success: indicates whether smaller stones lead to higher success rates
+# - A_B_sig: indicates whether Treatment A is significantly more effective than B
+print(small_high_success)
+print(A_B_sig)
